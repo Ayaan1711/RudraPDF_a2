@@ -1,0 +1,44 @@
+{
+  "name": "rudrapdf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A private, offline-first PDF editor and toolkit",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "desktop": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win nsis --mac dmg --linux AppImage deb"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "jszip": "^3.10.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.5"
+  },
+  "build": {
+    "appId": "local.rudrapdf.toolkit",
+    "productName": "RudraPDF",
+    "files": ["dist/**/*", "electron/**/*", "package.json"],
+    "directories": { "output": "release" },
+    "win": { "target": ["nsis"] },
+    "mac": { "target": ["dmg"] },
+    "linux": { "target": ["AppImage", "deb"] }
+  }
+}
