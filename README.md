@@ -20,6 +20,12 @@ npm run dist
 
 `npm run dist` targets NSIS for Windows, DMG for macOS, and AppImage and DEB for Linux. Packaging cross-platform installers may require the platform's native build tools.
 
+## Run it on GitHub
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) installs the lockfile's dependencies, runs the tests, type-checks and builds, then publishes `dist/` to GitHub Pages on every push to `main`. The build uses relative asset paths, so it works under a project URL such as `https://<account>.github.io/RudraPDF_a2/` as well as at the root, and the hash routing needs no rewrite rules.
+
+Turn it on once: **Settings → Pages → Build and deployment → Source: GitHub Actions**. A private repository needs a plan that includes Pages; if the deploy step reports `Get Pages site failed`, that is the setting or the plan, not the app. The studio still runs entirely in the visitor's browser: the page it serves is static, and publishing it uploads no document.
+
 ## Privacy
 
 PDF.js renders and searches documents in the browser. PDF-lib and @cantoo/pdf-lib edit, create, secure, and write files on the same machine. There is no analytics, telemetry, remote logging, or RudraPDF document-processing server. Optional AI is per request: the on-device extractive summary needs no key; provider-based summaries/questions use the endpoint, model, and key you configure in this browser's local storage. When you press the provider action, the selected document text is sent directly to that provider and nowhere through RudraPDF. Saved copies stay on this laptop: they are written to this browser's own storage (or, in the desktop build, the app's data folder) and never leave the device. Treat your AI provider's privacy policy as applying to those explicit requests.
