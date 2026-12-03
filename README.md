@@ -24,7 +24,7 @@ npm run dist
 
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) installs the lockfile's dependencies, runs the tests, type-checks and builds, then publishes `dist/` to GitHub Pages on every push to `main`. The build uses relative asset paths, so it works under a project URL such as `https://<account>.github.io/RudraPDF_a2/` as well as at the root, and the hash routing needs no rewrite rules.
 
-Turn it on once: **Settings → Pages → Build and deployment → Source: GitHub Actions**. A private repository needs a plan that includes Pages; if the deploy step reports `Get Pages site failed`, that is the setting or the plan, not the app. The studio still runs entirely in the visitor's browser: the page it serves is static, and publishing it uploads no document.
+Turn it on once: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Only the repository's owner can change that setting, so the workflow does not try to create the site itself; until it is set, the build job still passes and the deploy job stops with `Get Pages site failed`. A private repository needs a plan that includes Pages. The studio still runs entirely in the visitor's browser: the page it serves is static, and publishing it uploads no document.
 
 ## Privacy
 

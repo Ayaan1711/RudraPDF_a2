@@ -36,10 +36,9 @@ jobs:
         with:
           path: dist
 
-  # `enablement: true` switches Pages on for the repository on the first run, so
-  # publishing does not wait for a setting to be turned by hand. A private
-  # repository whose plan has no Pages stops here, with that said plainly, while
-  # the build job above still reports the studio's own health.
+  # Publishing needs the repository's Pages source set to "GitHub Actions", once,
+  # in Settings → Pages: only the owner can make that setting, so this job does
+  # not try to create the site itself.
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -48,7 +47,5 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - id: deployment
         uses: actions/deploy-pages@v4
