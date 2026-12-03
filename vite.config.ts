@@ -3,7 +3,9 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  server: { host: '0.0.0.0', port: 3000, strictPort: true },
+  // The port lives in package.json's dev script alone, so there is one place
+  // to change it and the CLI never gets the same flag twice.
+  server: { host: '0.0.0.0', strictPort: true },
   build: {
     outDir: 'dist',
     sourcemap: false,

@@ -62,7 +62,7 @@ export default function ExportDialog({ metadata, onClose, onExport }: Props) {
         <label className="field-label">Watermark opacity <output>{percent(options.watermarkOpacity)}</output><input type="range" min="3" max="80" value={Math.round(options.watermarkOpacity * 100)} aria-label="Watermark opacity" aria-valuetext={percent(options.watermarkOpacity)} onChange={(event) => update({ watermarkOpacity: Number(event.target.value) / 100 })} /></label>
       </>}
       <p className="small-muted decor-remembered">Your watermark and numbering are remembered for the next export.</p>
-      <div className="redaction-callout"><b>Redactions are applied, not hidden.</b><p>When a page has a redaction, export rasterizes the document into a fresh PDF and strips metadata, XMP, attachments, bookmarks, layers, forms, and source annotations so covered content cannot be recovered from that file.</p></div>
+      <div className="redaction-callout"><b>Redactions are applied, not hidden.</b><p>With a redaction, export rasterizes the pages into a fresh PDF and strips metadata, XMP, attachments, bookmarks, layers, forms and source annotations, so covered content cannot be recovered.</p></div>
       {error && <p className="inline-error">{error}</p>}
     </div>
     <footer className="dialog-footer"><button className="quiet-button" onClick={onClose}>Cancel</button><button className="primary-button" onClick={() => void submit()} disabled={busy}>{busy ? 'Preparing PDF…' : 'Save PDF'}</button></footer>

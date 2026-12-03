@@ -31,6 +31,15 @@ const TOOL_KEYS: Record<string, ToolKind> = {
   r: 'rect', e: 'ellipse', l: 'line', a: 'arrow',
   g: 'image', s: 'signature', d: 'redact',
 };
+// Widths a document tool offers: a few usable sizes rather than every integer, so
+// [ and ] can step through them without the hand leaving the page.
+const WIDTH_STEPS = [1, 2, 3, 4, 6, 8, 12];
+const stepWidth = (current: number, direction: number) => {
+  const first = WIDTH_STEPS.findIndex((step) => step >= current);
+  const at = first < 0 ? WIDTH_STEPS.length - 1 : first;
+  return WIDTH_STEPS[Math.min(WIDTH_STEPS.length - 1, Math.max(0, at + direction))];
+};
+
 const makeSnapshot = (bytes: Uint8Array, annotations: Annotation[], forms: FormFieldSpec[], filename: string): Snapshot => ({ bytes: bytes.slice(), annotations: annotations.map((item) => ({ ...item, points: item.points?.map((point) => ({ ...point })) })), forms: forms.map((field) => ({ ...field, options: field.options?.slice() })), filename });
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '');
 
@@ -74,18 +83,34 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
   const [showSync, setShowSync] = useState(false);
   const [showThemes, setShowThemes] = useState(false);
   const [showHandover, setShowHandover] = useState(false);
+  // On a phone the header folds its secondary actions into one ⋯ menu, so the
+  // header stays short and the page keeps most of the screen.
+  const [mobileMenu, setMobileMenu] = useState(false);
   const [syncDocumentId, setSyncDocumentId] = useState<string>(() => crypto.randomUUID());
   const [signatureRequest, setSignatureRequest] = useState<{ page: number; x: number; y: number; w: number; h: number } | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  // Marks and page changes live in this tab only until they are written out, so the
+  // header says whether the document in front of you has unsaved work in it.
+  const [dirty, setDirty] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const headerActions = useRef<HTMLDivElement>(null);
   const past = useRef<Snapshot[]>([]);
   const future = useRef<Snapshot[]>([]);
   const motionRecorded = useRef(false);
   const motionTimer = useRef<number | null>(null);
   const selectedAnnotation = useMemo(() => annotations.find((item) => item.id === selectedId) ?? null, [annotations, selectedId]);
+
+  useEffect(() => {
+    if (!mobileMenu) return;
+    const close = (event: PointerEvent) => {
+      if (!headerActions.current?.contains(event.target as Node)) setMobileMenu(false);
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [mobileMenu]);
 
   // A notice is news, not a control: it steps out of the way on its own, so on a phone
   // it never sits over the page or the panel for long. Errors stay until they are closed.
@@ -122,6 +147,7 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
     if (past.current.length > 80) past.current.shift();
     future.current = [];
     refreshHistory();
+    setDirty(true);
   }, [annotations, bytes, filename, forms]);
 
   const replaceDocument = useCallback(async (
@@ -140,6 +166,7 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
       const pdf = await PDFDocument.load(nextBytes, { updateMetadata: false });
       setMetadata(syncState?.metadata ?? { title: pdf.getTitle() ?? '', author: pdf.getAuthor() ?? '', subject: pdf.getSubject() ?? '', keywords: pdf.getKeywords() ?? '' });
       past.current = []; future.current = []; refreshHistory();
+      setDirty(false);
       setNotice(syncState ? 'Copy restored from this laptop.' : 'Document loaded locally.');
       return true;
     } catch (cause) {
@@ -204,6 +231,24 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
   const deleteSelected = () => {
     if (!selectedId) return;
     recordHistory(); setAnnotations((items) => items.filter((item) => item.id !== selectedId)); setSelectedId(null);
+  };
+  // The selected mark-up, or else the last one drawn on this page, is copied a little
+  // down and to the right, ready to be dragged where it is wanted.
+  const duplicateLast = () => {
+    const source = selectedAnnotation ?? [...annotations].reverse().find((item) => item.page === currentPage - 1);
+    if (!source) return;
+    const shift = 0.02;
+    const copy: Annotation = {
+      ...source,
+      id: crypto.randomUUID(),
+      x: source.x + shift,
+      y: source.y + shift,
+      points: source.points?.map((point) => ({ x: point.x + shift, y: point.y + shift })),
+    };
+    recordHistory();
+    setAnnotations((items) => [...items, copy]);
+    setSelectedId(copy.id);
+    showNotice(`${source.kind[0].toUpperCase() + source.kind.slice(1)} duplicated — drag it where you want it.`);
   };
 
   const installBytes = async (nextBytes: Uint8Array, nextAnnotations = annotations, nextForms = forms, nextName = filename) => {
@@ -292,8 +337,9 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
     } else {
       // A phone hands the file to Messages, Mail or Files; a laptop downloads it.
       const delivery = await deliverBytes(output, outName, typeof window !== 'undefined' && (window.matchMedia('(max-width: 720px)').matches || window.innerWidth <= 720));
-      if (delivery === 'shared') { setNotice('Export ready in the share sheet.'); return; }
+      if (delivery === 'shared') { setDirty(false); setNotice('Export ready in the share sheet.'); return; }
     }
+    setDirty(false);
     setNotice('Export saved. No watermark or branding is added unless you choose one.');
   };
 
@@ -305,6 +351,7 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
       const output = await exportPdf(finalBytes, annotations, { ...DEFAULT_EXPORT_OPTIONS, metadata });
       if (window.openPdfDesktop) await window.openPdfDesktop.saveFile(output, filename);
       else downloadBytes(output, filename);
+      setDirty(false);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Save failed.'); }
   };
 
@@ -334,7 +381,13 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
       else if (modifier && (event.key.toLowerCase() === 'y' || (event.key.toLowerCase() === 'z' && event.shiftKey))) { event.preventDefault(); void redo(); }
       else if (event.key === 'Delete' || event.key === 'Backspace') { if (!['INPUT', 'TEXTAREA'].includes((event.target as HTMLElement)?.tagName)) deleteSelected(); }
       else if (modifier && event.key.toLowerCase() === 'p') { event.preventDefault(); window.print(); }
-      else if (!modifier && !event.altKey && event.key === 'Escape') { setActiveTool('select'); setSelectedId(null); }
+      else if (modifier && event.key.toLowerCase() === 'd') { event.preventDefault(); duplicateLast(); }
+      else if (!modifier && !event.altKey && (event.key === '[' || event.key === ']') && !['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement)?.tagName)) {
+        event.preventDefault();
+        const next = stepWidth(strokeWidth, event.key === ']' ? 1 : -1);
+        setStrokeWidth(next); showNotice(`Stroke width ${next}.`);
+      }
+      else if (!modifier && !event.altKey && event.key === 'Escape') { setActiveTool('select'); setSelectedId(null); setMobileMenu(false); }
       else if (!modifier && !event.altKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement)?.tagName)) {
         const tool = TOOL_KEYS[event.key.toLowerCase()];
         if (tool) { event.preventDefault(); setActiveTool(tool); }
@@ -342,7 +395,7 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [active, bytes, annotations, forms, filename, metadata, selectedId, canUndo, canRedo]);
+  }, [active, bytes, annotations, currentPage, forms, filename, metadata, selectedId, canUndo, canRedo, strokeWidth, selectedAnnotation]);
 
   useEffect(() => {
     const desktop = window.openPdfDesktop;
@@ -363,8 +416,8 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
   return <main className={`app-shell mobile-pane-${mobilePane}`} onDragOver={(event) => event.preventDefault()} onDrop={(event) => void onDrop(event)}>
     <header className="app-header">
       <button className="brand-lockup brand-home" onClick={onHome} title="Home: the RudraPDF landing page" aria-label="RudraPDF home"><span className="brand-mark"><span>PDF</span></span><span className="brand-text"><b>RudraPDF</b><small>Private PDF toolkit</small></span></button>
-      <div className="header-document"><span className="document-status-dot" /> <span className="document-name" title={filename}>{filename}</span><span className="local-pill">LOCAL</span></div>
-      <div className="header-actions"><button className="theme-trigger" onClick={() => setShowThemes(true)} aria-haspopup="dialog" aria-label={`Appearance themes — ${themeById(themeId).name}`} title={`Appearance themes — ${themeById(themeId).name}`}><span aria-hidden="true">◐</span><span>{themeById(themeId).name}</span></button><button className="quiet-button handover-trigger" onClick={() => setShowHandover(true)} aria-haspopup="dialog" title="Handover notes: the state, the decisions and the open work">Handover</button><button className="sync-trigger" onClick={() => setShowSync(true)} aria-haspopup="dialog" title="Copies on this laptop: save a version here and restore it later"><span aria-hidden="true">❐</span><span>Copies</span></button><button className="quiet-button" onClick={() => fileInputRef.current?.click()}>Open PDF</button><button className="quiet-button" onClick={() => void saveCurrent()} disabled={!bytes}>Save</button><button className="primary-button" onClick={() => setShowExport(true)} disabled={!bytes}>Export</button><input ref={fileInputRef} className="visually-hidden" type="file" accept="application/pdf,.pdf" onChange={(event) => { void openSelectedFile(event.target.files?.[0]); event.target.value = ''; }} /></div>
+      <div className="header-document"><span className="document-status-dot" /> <span className="document-name" title={filename}>{filename}</span><span className="local-pill">LOCAL</span><span className={`save-state ${dirty ? 'is-dirty' : ''}`} title={dirty ? 'Marks and page changes are in this tab only until you save or export' : 'Nothing has changed since this document was opened or written out'}><i aria-hidden="true" /><span>{dirty ? 'Unsaved changes' : 'No changes'}</span></span></div>
+      <div className="header-actions" ref={headerActions}><div className={`header-secondary ${mobileMenu ? 'open' : ''}`}><button className="theme-trigger" onClick={() => { setMobileMenu(false); setShowThemes(true); }} aria-haspopup="dialog" aria-label={`Appearance themes — ${themeById(themeId).name}`} title={`Appearance themes — ${themeById(themeId).name}`}><span aria-hidden="true">◐</span><span>{themeById(themeId).name}</span></button><button className="quiet-button handover-trigger" onClick={() => { setMobileMenu(false); setShowHandover(true); }} aria-haspopup="dialog" title="Handover notes: the state, the decisions and the open work">Handover</button><button className="sync-trigger" onClick={() => { setMobileMenu(false); setShowSync(true); }} aria-haspopup="dialog" title="Copies on this laptop: save a version here and restore it later"><span aria-hidden="true">❐</span><span>Copies</span></button><button className="quiet-button" onClick={() => { setMobileMenu(false); fileInputRef.current?.click(); }}>Open PDF</button></div><button className="quiet-button" onClick={() => void saveCurrent()} disabled={!bytes}>Save</button><button className="primary-button" onClick={() => setShowExport(true)} disabled={!bytes}>Export</button><button className="icon-action mobile-more" aria-label="More actions" aria-haspopup="menu" aria-expanded={mobileMenu} onClick={() => setMobileMenu((open) => !open)}>⋯</button><input ref={fileInputRef} className="visually-hidden" type="file" accept="application/pdf,.pdf" onChange={(event) => { void openSelectedFile(event.target.files?.[0]); event.target.value = ''; }} /></div>
     </header>
     <Toolbar activeTool={activeTool} onTool={setActiveTool} color={color} onColor={setColor} opacity={opacity} onOpacity={setOpacity} strokeWidth={strokeWidth} onStrokeWidth={setStrokeWidth} fill={fill} onFill={setFill} font={font} onFont={setFont} bold={bold} onBold={setBold} italic={italic} onItalic={setItalic} selected={selectedAnnotation} onDelete={deleteSelected} onUndo={() => void undo()} onRedo={() => void redo()} canUndo={canUndo} canRedo={canRedo} onToolkit={() => openToolkit()} onExport={() => setShowExport(true)} onPrint={() => window.print()} />
     <div className={`workspace mobile-pane-${mobilePane}`}>
@@ -377,7 +430,7 @@ export default function StudioApp({ themeId, onTheme, intent, active, onHome }: 
         </div>
         <div className="editor-footer"><span><i className="footer-lock" /> PDF processing is local · uploads are always manual</span><span>{doc ? `${Math.round((bytes?.length ?? 0) / 1024)} KB · ${pageCount} ${pageCount === 1 ? 'page' : 'pages'}` : 'Preparing sample'}</span></div>
       </section>
-      <RightPanel annotation={selectedAnnotation} onAnnotation={updateAnnotation} metadata={metadata} onMetadata={setMetadata} bytes={bytes} onSecurity={() => openToolkit('security')} onDelete={deleteSelected} />
+      <RightPanel annotation={selectedAnnotation} onAnnotation={updateAnnotation} metadata={metadata} onMetadata={(next) => { setMetadata(next); setDirty(true); }} bytes={bytes} onSecurity={() => openToolkit('security')} onDelete={deleteSelected} />
     </div>
     <nav className="mobile-dock" aria-label="Studio panes">
       <button className={mobilePane === 'pages' ? 'active' : ''} onClick={() => setMobilePane('pages')} aria-pressed={mobilePane === 'pages'}><span aria-hidden="true">▤</span>Pages</button>

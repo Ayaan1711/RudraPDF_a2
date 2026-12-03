@@ -314,10 +314,10 @@ export function downloadBytes(bytes: Uint8Array, filename: string, type = 'appli
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
-  // The anchor has to be in the document for Safari and Firefox to download, and
-  // the blank target keeps the studio open in a browser that cannot download.
+  // The download attribute is what keeps the studio open: the blank target is not
+  // used, because where downloads are blocked it navigates the tab to the file and
+  // the open document is lost.
   anchor.rel = 'noopener';
-  anchor.target = '_blank';
   anchor.style.display = 'none';
   document.body.appendChild(anchor);
   anchor.click();

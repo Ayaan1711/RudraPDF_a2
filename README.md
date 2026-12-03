@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. To try it on a phone, open `http://<this laptop's IP>:3000` from a phone on the same network; the dev server listens on all interfaces. To make a static production build, run `npm run build`; the output is in `dist/` and needs no application server. Bun users can run `bun install && bun x vite --host 0.0.0.0 --port 3000`.
+Open http://localhost:3001. To try it on a phone, open `http://<this laptop's IP>:3001` from a phone on the same network; the dev server listens on all interfaces. To make a static production build, run `npm run build`; the output is in `dist/` and needs no application server. Bun users can run `bun install && bun x vite --host 0.0.0.0 --port 3001`. The port is set in one place only, the `dev` script in `package.json`.
 
 Optional desktop shell (Electron downloads its runtime during dependency installation):
 
@@ -32,7 +32,7 @@ This is a local document tool, not legal advice, and its controls are not a subs
 
 Copies are off the network: they live in this laptop's own storage and are written only when you ask. Open **Saved copies** in the studio header (or visit the saved copies card on the home page), then click “Save a copy” to keep the PDF open now, together with its mark-ups, form placements, and metadata.
 
-The store is the browser's IndexedDB database `rudrapdf.copies.v1`, object store `documents`; the Electron build keeps that profile in the app's data folder. Restoring and deleting copies are explicit actions too, and a copy that changed since you last saved or restored it asks before it is replaced. Clearing this browser's site data removes every copy, so keep your originals somewhere else as well. Older builds wrote copies to a Supabase project of your own; [`supabase/schema.sql`](supabase/schema.sql) is kept for those copies but is no longer used by the app.
+The store is the browser's IndexedDB database `rudrapdf.copies.v1`, object store `documents`; the Electron build keeps that profile in the app's data folder. The library has a search over names and notes, a sort by newest, name or size, and a star that filters it to the handful you actually use; each copy takes a short note of its own. A storage bar under the library shows what the copies take up against the room the browser reports, and a button asks the browser to keep them rather than clear them when space runs short. Restoring and deleting copies are explicit actions too, and a copy that changed since you last saved or restored it asks before it is replaced. Clearing this browser's site data removes every copy, so keep your originals somewhere else as well. Older builds wrote copies to a Supabase project of your own; [`supabase/schema.sql`](supabase/schema.sql) is kept for those copies but is no longer used by the app.
 
 ## Why it is free
 
@@ -41,7 +41,8 @@ RudraPDF is MIT-licensed software. There is no paid tier, trial, watermark, adve
 ## Features
 
 - PDF.js page viewing and text search; page thumbnails, reorder, rotate, duplicate, delete, blank-page insertion, extraction, merge, and range-based split.
-- Local mark-ups: highlights, redaction, rectangles, ellipses, lines, arrows, ink, text, notes/comments, images, and signatures; annotation style controls and undo/redo.
+- Local mark-ups: highlights, redaction, rectangles, ellipses, lines, arrows, ink, text, notes/comments, images, and signatures; annotation style controls and undo/redo. `[` and `]` step the stroke width through the preset sizes, and <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> duplicates the selected mark-up (or the last one on the page) a little down and to the right.
+- The header says whether the open document holds unsaved work — **Unsaved changes** once you mark a page up or edit the metadata, **No changes** after a save or export — so nothing is closed by mistake thinking it was written out.
 - Export with flattened mark-ups, flattened AcroForms, page numbers (format, corner, skipping the cover), a watermark with a colour, size, opacity and position, and metadata editing; the last choices are remembered for the next export. Redaction exports are rasterized and metadata/document structure is rebuilt cleanly.
 - AcroForm text, checkbox, dropdown, and radio fields; local signing packages with a real empty PDF signature field, signing instructions, and email/share helpers.
 - PDF-to-DOCX/XLSX/CSV and office/text-to-PDF conversion; lossless repacking and conditional raster compression.

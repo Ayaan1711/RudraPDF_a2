@@ -43,6 +43,8 @@ interface DragState {
   initial?: Annotation;
   kind?: ToolKind;
   points?: { x: number; y: number }[];
+  /** True once the pointer has travelled far enough to draw a real mark. */
+  moved?: boolean;
 }
 
 const uid = () => crypto.randomUUID();
@@ -211,7 +213,18 @@ export default function PageView(props: Props) {
       // A palm is a wide contact, or a finger that landed while another finger was
       // already drawing: both are ignored, so the first mark arrives alone.
       if (event.width > 44 || event.height > 44) return;
-      if (dragRef.current?.mode === 'draw' || pinch.current) return;
+      if (pinch.current) return;
+      const drawing = dragRef.current;
+      if (drawing?.mode === 'draw') {
+        // A second finger beside a mark that has not moved is the start of a
+        // two-finger tap, not a palm: the mark is taken back, and the pinch (or
+        // the undo when both fingers lift) begins instead.
+        if (drawing.moved) return;
+        dragRef.current = null;
+        setDraft(null);
+        clearHold();
+        holdPoint.current = null;
+      }
       pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pointers.current.size === 2) {
         // Two fingers a moment apart are a pinch; one that arrives later is a palm.
@@ -267,6 +280,9 @@ export default function PageView(props: Props) {
     const drag = dragRef.current;
     if (!drag || !surfaceRef.current) return;
     const point = toLocal(event);
+    // The mark counts as drawn once the pointer has really travelled, so a tap or a
+    // touch that wobbles in place never leaves a mark behind.
+    if (!drag.moved && Math.hypot(point.x - drag.startX, point.y - drag.startY) >= 0.006) drag.moved = true;
     // A finger that has not moved yet is a scroll that became a touch, not a mark.
     if (event.pointerType === 'touch' && (drag.points?.length ?? 0) < 3 && Math.hypot(point.x - drag.startX, point.y - drag.startY) < 0.006) return;
     if (drag.mode === 'draw') {
@@ -323,6 +339,12 @@ export default function PageView(props: Props) {
     if (!drag) return;
     dragRef.current = null;
     if (drag.mode !== 'draw') return;
+    if (!drag.moved && drag.kind !== 'text' && drag.kind !== 'note') {
+      // A tap that never moved is a scroll or a stray touch, not a mark: nothing
+      // is left on the page. A text or a sticky note asks for its words instead.
+      setDraft(null);
+      return;
+    }
     const point = toLocal(event);
     const tool = drag.kind!;
     // A line is its two end points, so a diagonal on a turned page stays that

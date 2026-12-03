@@ -77,6 +77,9 @@ export default function SidePanel(props: Props) {
   const [density, setDensity] = useState(() => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ page: number; text: string }[]>([]);
+  // “No matches found” waits until a search has actually run, so typing alone
+  // never claims there is nothing in the document.
+  const [searched, setSearched] = useState(false);
   const [summary, setSummary] = useState('');
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
@@ -156,7 +159,16 @@ export default function SidePanel(props: Props) {
   const find = async () => {
     if (!props.doc || !query.trim()) return;
     setBusy(true); setError('');
-    try { const matches = await searchDocument(props.doc, query); setResults(matches); }
+    try {
+      let matches = await searchDocument(props.doc, query);
+      // A page's text is read the first time it is asked for, so a search made the
+      // moment a document opens can come back empty; ask once more when it does.
+      if (!matches.length) {
+        await new Promise((done) => window.setTimeout(done, 220));
+        matches = await searchDocument(props.doc, query);
+      }
+      setResults(matches); setSearched(true);
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Search failed.'); }
     finally { setBusy(false); }
   };
@@ -188,7 +200,7 @@ export default function SidePanel(props: Props) {
         <div className="panel-heading"><div><h2>Pages</h2><span>{props.pageCount} {props.pageCount === 1 ? 'page' : 'pages'}</span></div><button className="small-add" onClick={props.onBlank} title="Insert blank page">+</button></div>
         <div className="page-thumbnails">{Array.from({ length: props.pageCount }, (_, i) => i + 1).map((page) => <div key={page} ref={(node) => watchPage(page, node)} data-page={page} draggable onDragStart={() => setDragPage(page)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (dragPage !== null && dragPage !== page) { const order = Array.from({ length: props.pageCount }, (_, i) => i); const [item] = order.splice(dragPage - 1, 1); order.splice(page - 1, 0, item); props.onReorder(order); setDragPage(null); } }} className={`page-thumb-card ${page === props.currentPage ? 'current' : ''}`}>
           <button className="thumbnail-open" onClick={() => props.onPage(page)}><span className="thumb-preview" style={{ aspectRatio: String(aspects[page] ?? aspects[1] ?? DEFAULT_ASPECT) }}>{thumbs[page] ? <img src={thumbs[page]} alt={`Page ${page} preview`} /> : <span className="thumb-skeleton" />}<ThumbMarks annotations={props.annotations.filter((item) => item.page === page - 1)} /></span><span className="thumb-page-number">{page}</span></button>
-          <div className="thumb-actions"><button title="Rotate page" onClick={() => props.onRotate(page - 1)}>↻</button><button title="Duplicate page" onClick={() => props.onDuplicate(page - 1)}>⧉</button><button title="Extract page" onClick={() => props.onExtract(page - 1)}>⇧</button><button title="Delete page" onClick={() => props.onDeletePage(page - 1)}>×</button></div>
+          <div className="thumb-actions"><button title="Rotate page" aria-label={`Rotate page ${page}`} onClick={() => props.onRotate(page - 1)}>↻</button><button title="Duplicate page" aria-label={`Duplicate page ${page}`} onClick={() => props.onDuplicate(page - 1)}>⧉</button><button title="Extract page" aria-label={`Extract page ${page}`} onClick={() => props.onExtract(page - 1)}>⇧</button><button title="Delete page" aria-label={`Delete page ${page}`} onClick={() => props.onDeletePage(page - 1)}>×</button></div>
         </div>)}</div>
         <button className="full-width quiet-button" onClick={() => props.onToolkit('pages')}>Open toolkit</button>
       </>}
@@ -204,10 +216,10 @@ export default function SidePanel(props: Props) {
       </>}
       {tab === 'search' && <>
         <div className="panel-heading"><div><h2>Search</h2><span>Search selectable PDF text</span></div></div>
-        <div className="search-box"><input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && void find()} placeholder="Find in document" /><button onClick={() => void find()} disabled={busy}>⌕</button></div>
+        <div className="search-box"><input value={query} onChange={(event) => { setQuery(event.target.value); setResults([]); setSearched(false); }} onKeyDown={(event) => event.key === 'Enter' && void find()} placeholder="Find in document" /><button onClick={() => void find()} disabled={busy}>⌕</button></div>
         <p className="privacy-hint">Search runs on this device. Scanned pages need OCR; OCR models are not bundled.</p>
         {results.map((result, index) => <button className="search-result" key={`${result.page}-${index}`} onClick={() => props.onSearchResult(result.page)}><b>Page {result.page}</b><span>{result.text}</span></button>)}
-        {!results.length && query && !busy && <p className="empty-note">No matches found.</p>}
+        {!results.length && searched && !busy && <p className="empty-note">No matches found.</p>}
       </>}
       {tab === 'ai' && <>
         <div className="panel-heading"><div><h2>AI assistant</h2><span>Optional, per request</span></div></div>

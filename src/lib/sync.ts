@@ -30,6 +30,9 @@ export interface StoredCopy extends CopyPayload {
   updated_at: string;
   /** Earlier versions, newest first, kept beside the copy they belong to. */
   versions?: CopyVersion[];
+  /** A short note the reader wrote about this copy, and whether it is starred. */
+  note?: string;
+  favourite?: boolean;
 }
 
 export interface VersionSummary {
@@ -42,6 +45,10 @@ export interface CopySummary {
   filename: string;
   updated_at: string;
   bytes: number;
+  note?: string;
+  favourite?: boolean;
+  /** How many earlier versions are kept beside this copy. */
+  versions?: number;
 }
 
 export interface CopyStore {
@@ -154,9 +161,22 @@ export function memoryCopyStore(seed: StoredCopy[] = []): CopyStore {
 export async function listStoredCopies(store: CopyStore = localCopyStore): Promise<CopySummary[]> {
   const copies = await store.all();
   return copies
-    .map((copy) => ({ id: copy.id, filename: copy.filename, updated_at: copy.updated_at, bytes: copyBytes(copy) }))
-    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+    .map((copy) => ({
+      id: copy.id,
+      filename: copy.filename,
+      updated_at: copy.updated_at,
+      bytes: copyBytes(copy),
+      note: copy.note,
+      favourite: Boolean(copy.favourite),
+      versions: (copy.versions ?? []).length,
+    }))
+    .sort((a, b) => timeOf(b.updated_at) - timeOf(a.updated_at));
 }
+
+const timeOf = (value: string | undefined): number => {
+  const parsed = Date.parse(value ?? '');
+  return Number.isFinite(parsed) ? parsed : 0;
+};
 
 /** How many earlier versions a copy keeps beside it. */
 export const MAX_VERSIONS = 8;
@@ -165,7 +185,10 @@ export async function saveStoredCopy(payload: CopyPayload, store: CopyStore = lo
   const updatedAt = new Date().toISOString();
   const existing = await store.get(payload.id);
   const versions = existing ? [{ at: existing.updated_at, content_base64: existing.content_base64, annotations: existing.annotations, forms: existing.forms, metadata: existing.metadata }, ...(existing.versions ?? [])].slice(0, MAX_VERSIONS) : [];
-  await store.put({ ...payload, updated_at: updatedAt, versions });
+  // The reader's own note and star belong to the copy, not to its contents, so a
+  // new save of the document keeps them.
+  const kept = existing ? { note: existing.note, favourite: existing.favourite } : {};
+  await store.put({ ...payload, ...kept, updated_at: updatedAt, versions });
   writeSyncMark(payload.id, updatedAt);
   return updatedAt;
 }
@@ -203,4 +226,98 @@ export async function readStoredCopy(id: string, store: CopyStore = localCopySto
 export async function deleteStoredCopy(id: string, store: CopyStore = localCopyStore): Promise<void> {
   await store.remove(id);
   clearSyncMark(id);
+}
+
+
+async function patchCopy(id: string, patch: Pick<StoredCopy, 'note' | 'favourite'>, store: CopyStore): Promise<void> {
+  const copy = await store.get(id);
+  if (!copy) throw new Error("That copy could not be found in this laptop's store.");
+  // A note or a star is not a new version of the document: neither the save
+  // time nor the kept versions change, so the history stays about the file.
+  await store.put({ ...copy, ...patch });
+}
+
+export async function setCopyNote(id: string, note: string, store: CopyStore = localCopyStore): Promise<void> {
+  await patchCopy(id, { note: note.trim().slice(0, 180) }, store);
+}
+
+export async function setCopyFavourite(id: string, favourite: boolean, store: CopyStore = localCopyStore): Promise<void> {
+  await patchCopy(id, { favourite }, store);
+}
+
+export type CopySort = 'recent' | 'name' | 'size';
+
+export const COPY_SORT_LABELS: Record<CopySort, string> = {
+  recent: 'Newest first',
+  name: 'Name A–Z',
+  size: 'Largest first',
+};
+
+/** The copies whose name or note contains the search, and that are starred if asked. */
+export function filterCopies(copies: CopySummary[], query: string, favouritesOnly = false): CopySummary[] {
+  const needle = query.trim().toLowerCase();
+  return copies.filter((copy) => {
+    if (favouritesOnly && !copy.favourite) return false;
+    if (!needle) return true;
+    return copy.filename.toLowerCase().includes(needle) || (copy.note ?? '').toLowerCase().includes(needle);
+  });
+}
+
+export function sortCopies(copies: CopySummary[], sort: CopySort): CopySummary[] {
+  const rows = [...copies];
+  if (sort === 'name') {
+    return rows.sort((a, b) => a.filename.localeCompare(b.filename, undefined, { sensitivity: 'base' }) || timeOf(b.updated_at) - timeOf(a.updated_at));
+  }
+  if (sort === 'size') return rows.sort((a, b) => b.bytes - a.bytes || timeOf(b.updated_at) - timeOf(a.updated_at));
+  return rows.sort((a, b) => timeOf(b.updated_at) - timeOf(a.updated_at));
+}
+
+export interface StorageReport {
+  copies: number;
+  used: number;
+  /** Room this browser offers this site, in bytes; 0 when it will not say. */
+  quota: number;
+  /** Used share of that room, 0 to 100, to one decimal; 0 when the room is unknown. */
+  percent: number;
+  largest: { filename: string; bytes: number } | null;
+}
+
+/** What the copies take up, measured against the room the browser reports. */
+export function storageReport(copies: CopySummary[], quota = 0): StorageReport {
+  const used = copies.reduce((sum, copy) => sum + copy.bytes, 0);
+  const largest = copies.reduce<{ filename: string; bytes: number } | null>(
+    (best, copy) => (!best || copy.bytes > best.bytes ? { filename: copy.filename, bytes: copy.bytes } : best),
+    null,
+  );
+  const percent = quota > 0 ? Math.min(100, Math.round((used / quota) * 1000) / 10) : 0;
+  return { copies: copies.length, used, quota, percent, largest };
+}
+
+/** The browser's estimate of room left for this site, in bytes; 0 when it will not say. */
+export async function estimateQuota(): Promise<number> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return 0;
+    const estimate = await navigator.storage.estimate();
+    return typeof estimate.quota === 'number' ? estimate.quota : 0;
+  } catch { return 0; }
+}
+
+export async function storageIsPersistent(): Promise<boolean> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.persisted) return false;
+    return await navigator.storage.persisted();
+  } catch { return false; }
+}
+
+export type PersistState = 'persisted' | 'denied' | 'unsupported';
+
+/**
+ * Ask the browser not to clear these copies when space runs short. It may say
+ * no, or ask the reader; either way nothing about the copies changes.
+ */
+export async function requestPersistentStorage(): Promise<PersistState> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.persist) return 'unsupported';
+    return (await navigator.storage.persist()) ? 'persisted' : 'denied';
+  } catch { return 'denied'; }
 }

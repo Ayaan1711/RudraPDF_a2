@@ -73,7 +73,7 @@ export default function LandingPage({ themeId, onThemeChange, onEnter }: Props) 
     <main className="landing-main">
       <section className="landing-hero">
         <span className="landing-eyebrow">LOCAL · FREE · MIT LICENSED</span>
-        <h1>Your PDFs, <em>handled on your own device</em>.</h1>
+        <h1>Your PDFs, <em>handled on your own device.</em></h1>
         <p className="landing-lead">Open, mark up, sign, protect, compress and convert PDFs without uploading a byte. Saved copies and AI are optional, and keep everything on your own device.</p>
         <div className="landing-actions">
           <button className="primary-button landing-primary" onClick={() => fileInput.current?.click()}>Open a PDF</button>

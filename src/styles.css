@@ -21,7 +21,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .document-status-dot { background: #30a779; width: 7px; height: 7px; border-radius: 50%; }
 .document-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(40vw, 460px); font-weight: 600; }
 .local-pill { background: #f1f3f5; color: #84909f; font-size: 8px; letter-spacing: .8px; padding: 4px 6px; border-radius: 4px; font-weight: 700; }
-.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; position: relative; }
+/* On a laptop the header's secondary actions sit inline; a phone folds them into
+   the ⋯ menu, so the header keeps one short row instead of three. */
+.header-secondary { display: contents; }
+.header-actions .mobile-more { display: none; }
 .primary-button, .quiet-button { border: 1px solid transparent; border-radius: 7px; min-height: 34px; padding: 0 13px; font-size: 11px; font-weight: 700; transition: background .15s ease, border-color .15s ease, transform .15s ease; }
 .primary-button { color: white; background: var(--blue); box-shadow: 0 3px 8px rgba(40, 100, 232, .17); }
 .primary-button:hover:not(:disabled) { background: #1955d1; transform: translateY(-1px); }
@@ -44,11 +48,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .swatch-control { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 50%; background: var(--rp-input, #fff); cursor: pointer; }
 .swatch-control input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .swatch-dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
-.select-control select { width: 84px; height: 28px; padding: 0 6px; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 7px; background: var(--rp-input, #fff); color: var(--rp-text, #505a69); font-size: 10px; }
-.segmented-control { display: inline-flex; align-items: center; overflow: hidden; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 7px; background: var(--rp-input, #fff); }
+.select-control select { width: auto; min-width: 84px; max-width: 180px; height: 28px; padding: 0 6px; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 7px; background: var(--rp-input, #fff); color: var(--rp-text, #505a69); font-size: 10px; }
+.segmented-control { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 7px; background: var(--rp-input, #fff); }
 .segmented-control .style-button, .segmented-control .icon-action { border: 0; border-radius: 0; background: transparent; }
 .segmented-control > * + * { border-left: 1px solid var(--rp-line, #e3e7ec); }
-.style-button { width: 28px; height: 28px; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 7px; background: var(--rp-input, #fff); color: var(--rp-text, #4a5568); font-size: 12px; }
+/* The label decides the width, so “3 of 12” or “Bottom centre” is never clipped
+   or drawn over its neighbour. */
+.style-button { width: auto; min-width: 28px; height: 28px; padding: 0 8px; white-space: nowrap; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 7px; background: var(--rp-input, #fff); color: var(--rp-text, #4a5568); font-size: 12px; }
 .style-button:hover { background: var(--rp-hover, #f2f5fa); }
 .style-button.active { background: var(--rp-accent-soft, #eef2ff); border-color: var(--rp-accent-line, #b9cdfa); color: var(--rp-accent-ink, #245ee1); }
 .slider-control { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 7px; border: 1px solid var(--rp-line, #e3e7ec); border-radius: 7px; background: var(--rp-input, #fff); color: var(--rp-text-faint, #8290a0); }
@@ -191,7 +197,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dialog-header p { margin: 0; color: #8d96a3; font-size: 10px; }
 .eyebrow { color: #6a86bd; letter-spacing: 1.15px; font-size: 8px; font-weight: 700; }
 .close-button { border: 0; background: #f5f6f8; color: #87909d; font-size: 19px; width: 27px; height: 27px; line-height: 24px; border-radius: 6px; }
-.dialog-body { padding: 18px 21px; overflow-y: auto; }
+.dialog-body { flex: 1 1 auto; min-height: 0; padding: 18px 21px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rp-line, #dfe4ea) transparent; }
+/* A long dialog shows a scrollbar, so its last row reads as “more below” rather
+   than as a row the dialog forgot to draw. */
+.dialog-body::-webkit-scrollbar { width: 8px; }
+.dialog-body::-webkit-scrollbar-thumb { background: var(--rp-line, #dfe4ea); border-radius: 8px; }
 .option-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
 .option-card { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid #eaedf1; border-radius: 7px; }
 .option-card input { margin: 2px 0 0; accent-color: var(--blue); }
@@ -361,6 +371,25 @@ body { background: #f3f5f8; }
 .sync-error { border-color: #eed7da; background: #fff8f9; color: #a14855; }
 .sync-busy { margin: 0; color: #667ba8; font-size: 10px; }
 .sync-footer-note { flex: 1; color: #7f8a99; font-size: 10px; }
+/* How full this laptop's copy store is, and what the browser promises about it. */
+.storage-meter { height: 7px; margin-bottom: 6px; overflow: hidden; border-radius: 99px; background: #eef1f6; }
+.storage-meter-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6d88f2, #385fe8); transition: width .25s ease; }
+.sync-persist-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 11px; border-top: 1px solid #eef1f5; }
+.sync-persist-row b, .sync-persist-row small { display: block; }
+.sync-persist-row b { color: #354158; font-size: 11px; }
+.sync-persist-row small { margin-top: 4px; color: #7e8999; font-size: 10px; line-height: 1.5; }
+.sync-persist-row .quiet-button { flex: 0 0 auto; }
+/* The library: a search, a sort and a star filter over the saved copies. */
+.sync-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.sync-search { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid #dfe5ed; border-radius: 7px; background: #fff; color: #344157; font-size: 11px; }
+.sync-sort { flex: 0 0 auto; height: 32px; padding: 0 8px; border: 1px solid #dfe5ed; border-radius: 7px; background: #fff; color: #344157; font-size: 11px; }
+.sync-favourite-filter.is-on { border-color: #bdcafa; background: #edf1ff; color: #3e5fc6; }
+.sync-document-entry { display: grid; gap: 6px; }
+.sync-star { flex: 0 0 auto; width: 26px; height: 29px; border: 1px solid #e9edf2; border-radius: 6px; background: #fff; color: #9aa4b4; font-size: 14px; line-height: 1; }
+.sync-star.is-on { border-color: #f0e0bf; background: #fff8e8; color: #c18a2c; }
+.sync-note-input { width: 100%; height: 30px; padding: 0 10px; border: 1px solid #eceff4; border-radius: 7px; background: #fbfcfe; color: #4a5668; font-size: 10px; }
+.sync-note-input::placeholder { color: #a3adba; }
+.sync-note-input:focus { border-color: #bdcafa; background: #fff; outline: none; }
 @media (max-width: 1200px) {
   .workspace { grid-template-columns: 215px minmax(330px, 1fr) 250px; }
   .toolbar-main { padding-inline: 10px; gap: 7px; }
@@ -381,6 +410,9 @@ body { background: #f3f5f8; }
   .sync-document-row { gap: 6px; }
   .sync-document-info small { font-size: 8px; }
   .sync-document-row .quiet-button { padding-inline: 7px; }
+  .sync-toolbar { flex-wrap: wrap; }
+  .sync-search { flex-basis: 100%; }
+  .sync-persist-row { align-items: flex-start; flex-direction: column; }
 }
 
 
@@ -465,11 +497,16 @@ body:has(.landing-page) { min-width: 0; }
   .header-document { display: flex; order: 2; flex: 1 1 0; min-width: 0; gap: 6px; padding: 5px 8px; border: 1px solid var(--rp-line-soft, #eef0f3); border-radius: 6px; background: var(--rp-input, #fff); font-size: 11px; }
   .document-name { max-width: none; }
   .local-pill { display: none; }
-  .header-actions { order: 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-left: 0; gap: 7px; padding: 1px 0 2px; }
-  .header-actions > * { flex: initial; }
-  .header-actions .theme-trigger, .header-actions .sync-trigger { justify-content: center; }
-  .header-actions .theme-trigger span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-actions { order: 3; display: flex; flex-wrap: nowrap; width: 100%; margin-left: 0; gap: 7px; padding: 1px 0 2px; }
   .header-actions > * { flex: 0 0 auto; }
+  .header-actions .primary-button, .header-actions .quiet-button { flex: 1 1 0; }
+  /* The theme, Handover, Copies and Open PDF fold into the ⋯ menu, so the header
+     is two short rows and the page keeps most of the screen. */
+  .header-secondary { display: none; }
+  .header-secondary.open { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; top: calc(100% + 6px); right: 0; z-index: 25; width: min(240px, 76vw); padding: 6px; border: 1px solid var(--rp-line, #e3e8ef); border-radius: 11px; background: var(--rp-panel, #fff); box-shadow: var(--rp-dialog-shadow, 0 20px 60px rgba(20, 33, 56, .18)); }
+  .header-secondary.open > * { width: 100%; justify-content: flex-start; text-align: left; }
+  .header-secondary.open .theme-trigger span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-actions .mobile-more { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 33px; padding: 0; border: 1px solid var(--rp-line, #e3e8ef); border-radius: 7px; background: var(--rp-input, #fff); color: var(--rp-text, #4a5568); font-size: 17px; line-height: 1; }
   .primary-button, .quiet-button, .theme-trigger, .sync-trigger { min-height: 33px; padding-inline: 10px; font-size: 11px; }
 
   /* Toolbar: the tools swipe in the space left, and undo, delete and the colour
@@ -575,7 +612,7 @@ body:has(.landing-page) { min-width: 0; }
 
 /* Export watermark and numbering ---------------------------------------- */
 .decor-options { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; padding: 10px; border: 1px solid #eaedf1; border-radius: 7px; }
-.decor-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.decor-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
 .decor-label { color: #667182; font-size: 9px; }
 .decor-color { width: 42px; height: 27px; padding: 2px; border: 1px solid #e0e5eb; border-radius: 6px; background: #fff; }
 .decor-check { padding: 0; }
@@ -609,6 +646,11 @@ body:has(.landing-page) { min-width: 0; }
   .first-run { bottom: calc(70px + env(safe-area-inset-bottom)); width: calc(100vw - 20px); padding: 13px 14px 12px; }
   .first-run li { font-size: 11px; }
   .decor-row { flex-wrap: wrap; gap: 6px; }
+  /* The export dialog's own rows are tightened just enough that its last control
+     sits above the footer on an 852 pt tall phone instead of under it. */
+  .export-dialog .dialog-header { min-height: 0; padding-bottom: 11px; }
+  .export-dialog .dialog-body { padding-block: 12px; }
+  .export-dialog .redaction-callout { margin-top: 10px; padding: 9px; }
 }
 
 /* A long press on the page offers the last few styles, so a paragraph can be
@@ -623,4 +665,17 @@ body:has(.landing-page) { min-width: 0; }
 @media print {
   .first-run { display: none !important; }
   .style-palette { display: none !important; }
+}
+
+
+/* Whether the document in front of you holds work that is not written out yet. */
+.save-state { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 5px; background: var(--rp-pill-bg, #edf5f0); color: var(--rp-pill-text, #3f7f61); font-size: 9.5px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.save-state i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.save-state.is-dirty { background: var(--rp-warn-soft, #fff8e8); color: var(--rp-warn-ink, #846129); }
+
+@media (max-width: 720px) {
+  /* The phone header names the document and keeps Save and Export; the state
+     shrinks to its dot so the name keeps the room. */
+  .save-state { padding: 4px 5px; }
+  .save-state > span { display: none; }
 }
